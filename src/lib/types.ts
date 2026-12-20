@@ -26,6 +26,7 @@ export interface SandboxTask {
   deliverableFormat?: "written" | "visual" | "link-breakdown";
   purpleStyle?: string;
   dealbreakers?: string;
+  lang?: "en" | "ru";
   scenario: string;
   constraints: string[];
   deliverablePrompt: string;

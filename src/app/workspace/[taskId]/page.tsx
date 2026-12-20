@@ -11,9 +11,9 @@ import {
   AlertTriangle,
   Sparkles,
   Loader2,
-  ClipboardPaste,
 } from "lucide-react";
-import { getTaskById } from "@/lib/tasks";
+import { getLocalizedTaskById } from "@/lib/tasks-ru";
+import { useLanguage } from "@/components/LanguageProvider";
 import { stripPii } from "@/lib/pii-stripper";
 import {
   DefenseAnswer,
@@ -24,22 +24,21 @@ import {
 import { VoiceDefenseModal } from "@/components/VoiceDefenseModal";
 import { ResultsCard } from "@/components/ResultsCard";
 
-const SAMPLE_AI_PASTE = `Hi, my name is Alex (Harvard University, alex.demo@gmail.com).
-1. Comprehensive Funnel Diagnosis:
-The discrepancy between 3.4% CTR and 0.66% conversion indicates a multi-faceted friction paradigm across the post-click omnichannel journey and insufficient brand trust signals.
-2. Strategic $780 Capital Allocation:
-- $350 for full-funnel omnichannel synergy across Meta Advantage+ cohorts.
-- $250 for dynamic retargeting storytelling frameworks.
-- $180 for a CRO micro-sprint and brand equity amplification.
-3. 48-Hour Experiments:
-- Deploy an automated CRM flywheel with gamified KPIs.
-- Launch a frictionless social-proof UX matrix.`;
-
 function WorkspaceContent() {
   const params = useParams<{ taskId: string }>();
-  const task = useMemo(() => getTaskById(params?.taskId || ""), [params?.taskId]);
+  const { locale, t } = useLanguage();
+  const w = t.workspace;
+  const task = useMemo(
+    () => getLocalizedTaskById(params?.taskId || "", locale),
+    [params?.taskId, locale]
+  );
 
   const [submission, setSubmission] = useState(task?.starterTemplate || "");
+  useEffect(() => {
+    if (task?.starterTemplate) {
+      setSubmission(task.starterTemplate);
+    }
+  }, [task?.starterTemplate]);
   const [showPiiPreview, setShowPiiPreview] = useState(false);
 
   // Silent workspace telemetry
@@ -94,7 +93,7 @@ function WorkspaceContent() {
       const res = await fetch("/api/defense/questions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskId: task.id, submission }),
+        body: JSON.stringify({ taskId: task.id, submission, lang: locale }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -130,6 +129,7 @@ function WorkspaceContent() {
         body: JSON.stringify({
           taskId: task.id,
           submission,
+          lang: locale,
           telemetry,
           answers,
         }),
@@ -146,13 +146,6 @@ function WorkspaceContent() {
     }
   };
 
-  const handleSimulateCheaterPaste = () => {
-    setSubmission(SAMPLE_AI_PASTE);
-    setPasteCount((c) => c + 1);
-    setPastedChars((p) => p + SAMPLE_AI_PASTE.length);
-    setTabSwitchCount((t) => t + 5);
-  };
-
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -160,7 +153,7 @@ function WorkspaceContent() {
           href="/"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
         >
-          <ArrowLeft className="h-4 w-4" /> All Sandbox Tasks
+          <ArrowLeft className="h-4 w-4" /> {w.backAll}
         </Link>
 
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
@@ -267,17 +260,7 @@ function WorkspaceContent() {
                     }`}
                   >
                     <EyeOff className="h-3.5 w-3.5" />
-                    PII Stripper ({livePiiPreview.totalRedactions})
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSimulateCheaterPaste}
-                    title="Demo helper: simulates pasting ChatGPT buzzword output to test the anti-cheat detector"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors"
-                  >
-                    <ClipboardPaste className="h-3.5 w-3.5" />
-                    Test AI-Paste
+                    {w.piiToggle} ({livePiiPreview.totalRedactions})
                   </button>
                 </div>
               </div>
@@ -344,17 +327,17 @@ function WorkspaceContent() {
                   {loadingStage === "questions" ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Reading Your Work...
+                      {w.readingWork}
                     </>
                   ) : loadingStage === "evaluating" ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Scoring &amp; Signing Proof...
+                      {w.scoringProof}
                     </>
                   ) : (
                     <>
                       <Mic className="h-4 w-4 text-emerald-400" />
-                      Submit &amp; Start 90s Voice Defense
+                      {w.submitDefense}
                     </>
                   )}
                 </button>
@@ -375,6 +358,7 @@ function WorkspaceContent() {
         <VoiceDefenseModal
           questions={defenseQuestions}
           usedLiveGemini={usedLiveGeminiForQuestions}
+          lang={locale}
           onComplete={handleDefenseComplete}
           onCancel={() => setDefenseQuestions(null)}
         />

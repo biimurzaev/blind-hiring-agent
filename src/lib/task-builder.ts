@@ -11,6 +11,7 @@ export interface BuildRoleInput {
   purpleStyle: string;
   dealbreakers: string;
   tuesdayHeadache: string;
+  lang?: "en" | "ru";
 }
 
 function slugify(input: string): string {
@@ -24,6 +25,65 @@ function slugify(input: string): string {
 }
 
 function buildFallbackCustomTask(roleId: string, input: BuildRoleInput): SandboxTask {
+  const lang = input.lang || "en";
+  if (lang === "ru") {
+    return {
+      id: roleId,
+      title: `${input.roleTitle} — 30-минутный учебный кейс`,
+      role: input.roleTitle,
+      category: "Custom",
+      durationMinutes: 30,
+      difficulty: "Entry / Intern",
+      nonCommercialBadge: "Учебный сценарий — ноль бесплатной работы",
+      deliverableFormat: input.deliverableFormat,
+      purpleStyle: input.purpleStyle,
+      dealbreakers: input.dealbreakers,
+      lang: "ru",
+      scenario: `Вы подключаетесь к вымышленной небольшой команде («KyrgyzCraft Studio»), где сегодня случилась такая ситуация: «${input.tuesdayHeadache}». Сценарий вымышленный — ваша работа используется только для оценки вашего хода мыслей.`,
+      constraints: [
+        "Лимит 30 минут — пишите по делу, простыми словами.",
+        `Стиль мышления команды: ${input.purpleStyle}.`,
+        `Чего избегать: ${input.dealbreakers}.`,
+      ],
+      deliverablePrompt:
+        "Напишите короткий план из 3 частей: (1) Что главное в этой ситуации, (2) Ваши конкретные шаги и ПОЧЕМУ вы выбрали именно их, и (3) Запасной план, если времени или бюджета станет на 20% меньше.",
+      starterTemplate: `1. Что главное в этой ситуации:
+- 
+
+2. Мои шаги и ПОЧЕМУ я решил(а) именно так:
+- 
+
+3. Запасной план (если ресурсов станет на 20% меньше):
+- `,
+      rubric: [
+        {
+          id: "core-problem-solving",
+          label: "Практическое решение",
+          description: `Реалистично и понятно решает задачу роли «${input.roleTitle}».`,
+          maxScore: 4,
+        },
+        {
+          id: "purple-fit",
+          label: "Совпадение со стилем команды",
+          description: `Соответствует стилю «${input.purpleStyle}» и избегает «${input.dealbreakers}».`,
+          maxScore: 4,
+        },
+        {
+          id: "constraint-realism",
+          label: "Здравый смысл и реализм",
+          description: "Учитывает ограничения небольшой команды без выдуманных ресурсов.",
+          maxScore: 4,
+        },
+        {
+          id: "logic-clarity",
+          label: "Ясность аргументации («Почему»)",
+          description: "Чётко объясняет логику своих решений простыми словами.",
+          maxScore: 4,
+        },
+      ],
+    };
+  }
+
   const formatInstruction =
     input.deliverableFormat === "visual"
       ? "Attach 1 sample visual/photo/mockup (PNG/JPG/WebP, max 4MB) that reflects your creative direction, plus write a short 3-part breakdown of your choices."
@@ -42,6 +102,7 @@ function buildFallbackCustomTask(roleId: string, input: BuildRoleInput): Sandbox
     deliverableFormat: input.deliverableFormat,
     purpleStyle: input.purpleStyle,
     dealbreakers: input.dealbreakers,
+    lang: "en",
     scenario: `You are stepping in for a fictional growing team ('KyrgyzCraft Studio') facing this exact Tuesday problem: "${input.tuesdayHeadache}". Everything in this scenario is fictionalized so your submission can never be used as unpaid production work.`,
     constraints: [
       "Strict 30-minute timebox — keep your response crisp, practical, and realistic for a small team.",
@@ -96,20 +157,26 @@ export async function generateCustomScreeningRole(
   let task: SandboxTask | null = null;
   let usedLiveGemini = false;
 
+  const lang = input.lang || "en";
+
   if (apiKey) {
     try {
       const ai = new GoogleGenAI({ apiKey });
+      const langInstruction =
+        lang === "ru"
+          ? "CRITICAL: Write ALL fields (title, scenario, constraints, deliverablePrompt, starterTemplate, rubric labels & descriptions) strictly in natural, clear RUSSIAN."
+          : "Write all fields in plain, clear English.";
       const prompt = `You are a fair, anti-exploitation Recruiter Task Builder Agent.
-A founder/recruiter wants to screen candidates for:
+${langInstruction}
+A founder/recruiter wants to screen interns or junior candidates for:
 - Role: ${input.roleTitle}
 - Deliverable Format: ${input.deliverableFormat}
-- Team "Purple" Thinking Style (what makes them say YES): ${input.purpleStyle}
+- Team Thinking Style (what makes them say YES): ${input.purpleStyle}
 - Dealbreakers (what makes them say NO): ${input.dealbreakers}
 - Typical Tuesday Headache: ${input.tuesdayHeadache}
 
-Convert this into a FICTIONAL, NON-COMMERCIAL 30-minute sandbox micro-task so the company can NEVER harvest free production work, while accurately testing BOTH real skill AND whether the candidate thinks in the team's "Purple" style.
-Keep language crisp, plain, and accessible for non-native English speakers.
-One of the 4 rubric items MUST have id "purple-fit" and label "Team Thinking Style (Purple Fit)".`;
+Convert this into a FICTIONAL, NON-COMMERCIAL 30-minute sandbox micro-task that tests HOW the applicant thinks and WHY they make their choices (NOT memorized corporate metrics or high-end jargon).
+One of the 4 rubric items MUST have id "purple-fit".`;
 
       const response = await ai.models.generateContent({
         model: MODEL_NAME,
@@ -166,10 +233,14 @@ One of the 4 rubric items MUST have id "purple-fit" and label "Team Thinking Sty
             category: "Custom",
             durationMinutes: 30,
             difficulty: "Entry / Intern",
-            nonCommercialBadge: "AI-Fictionalized Non-Commercial Sandbox — Zero Free Labor",
+            nonCommercialBadge:
+              lang === "ru"
+                ? "Учебный сценарий — ноль бесплатной работы"
+                : "Fictionalized Non-Commercial Sandbox — Zero Free Labor",
             deliverableFormat: input.deliverableFormat,
             purpleStyle: input.purpleStyle,
             dealbreakers: input.dealbreakers,
+            lang,
             scenario: parsed.scenario,
             constraints: parsed.constraints.slice(0, 4),
             deliverablePrompt: parsed.deliverablePrompt,

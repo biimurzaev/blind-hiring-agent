@@ -40,4 +40,17 @@ describe("stripPii (deterministic PII & pedigree stripper)", () => {
     expect(result.totalRedactions).toBe(0);
     expect(result.sanitizedText).toBe(input);
   });
+
+  it("strips Cyrillic names, local universities, and demographic cues in Russian", () => {
+    const input =
+      "Здравствуйте, меня зовут Айбек Садыков, мне 23 года, я закончил КРСУ и АУЦА. Оставим обоих волонтёров на площадке и закажем еду онлайн за $120.";
+    const result = stripPii(input);
+
+    expect(result.sanitizedText).not.toContain("Айбек Садыков");
+    expect(result.sanitizedText).not.toContain("23 года");
+    expect(result.sanitizedText).not.toContain("КРСУ");
+    expect(result.sanitizedText).not.toContain("АУЦА");
+    expect(result.sanitizedText).toContain("$120");
+    expect(result.totalRedactions).toBeGreaterThanOrEqual(4);
+  });
 });

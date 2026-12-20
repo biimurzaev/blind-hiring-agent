@@ -15,16 +15,21 @@ import { StoredSubmissionRecord } from "../types";
 
 describe("Recruiter Task Builder & Dual-Mode Database", () => {
   let tempDbPath: string;
+  const originalGeminiKey = process.env.GEMINI_API_KEY;
 
   beforeEach(() => {
     tempDbPath = path.join(os.tmpdir(), `blindproof-test-${Date.now()}-${Math.random()}.json`);
     process.env.BLINDPROOF_LOCAL_DB_PATH = tempDbPath;
     delete process.env.SUPABASE_URL;
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    delete process.env.GEMINI_API_KEY;
   });
 
   afterEach(() => {
     delete process.env.BLINDPROOF_LOCAL_DB_PATH;
+    if (originalGeminiKey !== undefined) {
+      process.env.GEMINI_API_KEY = originalGeminiKey;
+    }
     if (fs.existsSync(tempDbPath)) {
       fs.unlinkSync(tempDbPath);
     }

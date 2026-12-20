@@ -25,6 +25,7 @@ import {
 } from "@/lib/types";
 import { VoiceDefenseModal } from "@/components/VoiceDefenseModal";
 import { ResultsCard } from "@/components/ResultsCard";
+import { UI_STRINGS } from "@/lib/i18n";
 
 interface PublicRole {
   id: string;
@@ -96,6 +97,9 @@ function ApplyRoleContent() {
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
   }, []);
 
+  const roleLang = role?.task.lang === "ru" ? "ru" : "en";
+  const w = UI_STRINGS[roleLang].workspace;
+
   const livePiiPreview = useMemo(() => stripPii(submission), [submission]);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -135,7 +139,7 @@ function ApplyRoleContent() {
       const res = await fetch("/api/defense/questions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskId: role.id, submission }),
+        body: JSON.stringify({ taskId: role.id, submission, lang: roleLang }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to generate defense questions.");
@@ -170,6 +174,7 @@ function ApplyRoleContent() {
         body: JSON.stringify({
           taskId: role.id,
           submission,
+          lang: roleLang,
           lockedContact: lockedContact.trim(),
           visualDataUrl: visualDataUrl || undefined,
           visualFileName: visualFileName || undefined,
@@ -232,9 +237,7 @@ function ApplyRoleContent() {
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 flex items-center gap-3 text-sm text-emerald-900">
             <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
             <span>
-              <strong>Submitted anonymously to {role.companyLabel}!</strong> Your contact info stays
-              locked unless they invite you to interview. Below is your personal Mentor Feedback &amp;
-              Verified CV Proof Link.
+              <strong>{role.companyLabel}:</strong> {w.submittedBanner}
             </span>
           </div>
           <ResultsCard result={evaluation} />
@@ -360,20 +363,17 @@ function ApplyRoleContent() {
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
                 <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                   <Lock className="h-3.5 w-3.5 text-emerald-700" />
-                  Locked Contact for Interview Invite (Telegram, WhatsApp, or Email)
+                  {w.lockedContactLabel}
                 </label>
                 <input
                   type="text"
                   required
                   value={lockedContact}
                   onChange={(e) => setLockedContact(e.target.value)}
-                  placeholder="e.g., @your_telegram or +996 555 000 111 or email@example.com"
+                  placeholder={w.lockedContactPlaceholder}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
                 />
-                <p className="text-[11px] text-slate-500">
-                  Stays 100% hidden during blind scoring &amp; ranking. Revealed to{" "}
-                  <strong>{role.companyLabel}</strong> ONLY if they click &ldquo;Invite to Interview&rdquo;.
-                </p>
+                <p className="text-[11px] text-slate-500">{w.lockedContactHint}</p>
               </div>
 
               {errorMsg && (
@@ -393,17 +393,17 @@ function ApplyRoleContent() {
                   {loadingStage === "questions" ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Preparing Defense Questions...
+                      {w.readingWork}
                     </>
                   ) : loadingStage === "evaluating" ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Scoring &amp; Submitting Blind...
+                      {w.scoringProof}
                     </>
                   ) : (
                     <>
                       <Mic className="h-4 w-4 text-emerald-400" />
-                      Submit &amp; Start 90s Voice Defense
+                      {w.submitDefense}
                     </>
                   )}
                 </button>
@@ -417,6 +417,7 @@ function ApplyRoleContent() {
         <VoiceDefenseModal
           questions={defenseQuestions}
           usedLiveGemini={usedLiveGemini}
+          lang={roleLang}
           onComplete={handleDefenseComplete}
           onCancel={() => setDefenseQuestions(null)}
         />

@@ -32,30 +32,54 @@ function extractKeyPhrases(text: string): string[] {
 
 function buildFallbackDefenseQuestions(
   task: SandboxTask,
-  sanitizedSubmission: string
+  sanitizedSubmission: string,
+  lang: "en" | "ru" = "en"
 ): DefenseQuestion[] {
   const quotes = extractKeyPhrases(sanitizedSubmission);
-  const firstQuote = quotes[0] || "your primary diagnosis";
-  const secondQuote = quotes[1] || "your budget or resource allocation";
-  const thirdQuote = quotes[2] || "your first experiment";
+  const firstQuote = quotes[0] || (lang === "ru" ? "ваше главное решение" : "your main choice");
+  const secondQuote = quotes[1] || (lang === "ru" ? "распределение ресурсов" : "your resource choice");
+  const thirdQuote = quotes[2] || (lang === "ru" ? "ваш первый шаг" : "your first step");
+
+  if (lang === "ru") {
+    return [
+      {
+        id: "q1",
+        targetQuote: firstQuote,
+        question: `Вы написали: «${firstQuote}». Почему вы выбрали именно этот вариант, а не противоположный?`,
+        timeLimitSeconds: 30,
+      },
+      {
+        id: "q2",
+        targetQuote: secondQuote,
+        question: `По пункту «${secondQuote}»: если времени или бюджета вдруг станет на 20% меньше, от чего вы откажетесь в первую очередь и почему?`,
+        timeLimitSeconds: 30,
+      },
+      {
+        id: "q3",
+        targetQuote: thirdQuote,
+        question: `Если «${thirdQuote}» пойдёт не по плану в последний момент, какой ваш запасной ход?`,
+        timeLimitSeconds: 30,
+      },
+    ];
+  }
 
   return [
     {
       id: "q1",
       targetQuote: firstQuote,
-      question: `In your submission you wrote "${firstQuote}". Walk me through the exact tradeoff you made there—what option did you reject and why?`,
+      question: `In your answer you wrote "${firstQuote}". WHY did you choose this approach instead of the opposite option?`,
       timeLimitSeconds: 30,
     },
     {
       id: "q2",
       targetQuote: secondQuote,
-      question: `Looking at "${secondQuote}": if your available budget or capacity suddenly dropped by another 20% tomorrow morning, what is the very first thing you cut?`,
+      question: `Looking at "${secondQuote}": if your time or budget suddenly dropped by 20%, what would you drop first and why?`,
       timeLimitSeconds: 30,
     },
     {
       id: "q3",
       targetQuote: thirdQuote,
-      question: `For "${thirdQuote}" on the "${task.title}" task: how would you know within 48 hours if this decision is failing, and what is your backup move?`,
+      question: `For "${thirdQuote}" on "${task.title}": if that first step breaks at the last minute, what is your practical backup move?`,
       timeLimitSeconds: 30,
     },
   ];
@@ -63,18 +87,31 @@ function buildFallbackDefenseQuestions(
 
 export async function generateDefenseQuestions(
   task: SandboxTask,
-  sanitizedSubmission: string
+  sanitizedSubmission: string,
+  lang: "en" | "ru" = task.lang || "en"
 ): Promise<{ questions: DefenseQuestion[]; usedLiveGemini: boolean }> {
   const ai = getGeminiClient();
   if (!ai) {
     return {
-      questions: buildFallbackDefenseQuestions(task, sanitizedSubmission),
+      questions: buildFallbackDefenseQuestions(task, sanitizedSubmission, lang),
       usedLiveGemini: false,
     };
   }
 
   try {
-    const prompt = `You are an adversarial, fair "Defense Agent" verifying whether a job candidate genuinely authored their micro-task submission (and did not copy-paste from ChatGPT).
+    const languageInstruction =
+      lang === "ru"
+        ? "IMPORTANT: Write ALL questions and targetQuotes strictly in natural, clear RUSSIAN."
+        : "Write ALL questions and targetQuotes in plain, clear English.";
+
+    const prompt = `You are a fair, sharp "Defense Agent" checking HOW a job candidate actually thinks (and verifying they did not copy-paste from ChatGPT).
+
+${languageInstruction}
+
+CORE PHILOSOPHY:
+- Do NOT quiz them on fancy corporate jargon or memorized textbook metrics.
+- Anyone can write "I will delegate to volunteers" — what matters is WHY they chose THAT specific move over the alternative (e.g., keeping volunteers on-site vs. sending them out).
+- Probe the practical common-sense REASONING behind their exact choices.
 
 TASK: ${task.title} (${task.role})
 SCENARIO: ${task.scenario}
@@ -85,11 +122,11 @@ ANONYMIZED CANDIDATE SUBMISSION:
 ${sanitizedSubmission.slice(0, 4000)}
 """
 
-Generate EXACTLY 3 sharp, concise oral-defense questions (each answerable in 20-30 seconds of speaking).
+Generate EXACTLY 3 sharp, plain-spoken follow-up questions (each answerable in 20-30 seconds of speaking).
 Rules:
-1. Quote or reference a specific number, cut, or decision from the candidate's EXACT text so a generic ChatGPT user cannot bluff.
-2. Ask "why did you choose X over Y?" or "what breaks if constraint Z tightens by 20%?".
-3. Keep language plain, clear, and fair for non-native English speakers. Do NOT ask trick vocabulary questions.`;
+1. Quote a specific choice from the candidate's EXACT text so a ChatGPT copy-paster cannot bluff.
+2. Ask "WHY did you choose X instead of Y?" or "What if constraint Z tightens at the last minute?".
+3. Keep questions warm, direct, and easy to understand for entry-level / intern applicants.`;
 
     const response = await ai.models.generateContent({
       model: MODEL_NAME,
@@ -143,7 +180,7 @@ Rules:
   }
 
   return {
-    questions: buildFallbackDefenseQuestions(task, sanitizedSubmission),
+    questions: buildFallbackDefenseQuestions(task, sanitizedSubmission, lang),
     usedLiveGemini: false,
   };
 }
@@ -275,8 +312,10 @@ export async function evaluateSubmissionAndDefense(params: {
   telemetry: WorkspaceTelemetry;
   piiRedactionCount: number;
   candidateAlias: string;
+  lang?: "en" | "ru";
 }): Promise<EvaluationResult> {
   const { task, sanitizedSubmission, answers, telemetry, piiRedactionCount, candidateAlias } = params;
+  const lang = params.lang || task.lang || "en";
   const ai = getGeminiClient();
 
   if (!ai) {
@@ -302,11 +341,18 @@ export async function evaluateSubmissionAndDefense(params: {
       )
       .join("\n\n");
 
-    const prompt = `You are a fair, meritocratic Blind Hiring Rubric Ranker & Learning Mentor Agent.
+    const languageInstruction =
+      lang === "ru"
+        ? "IMPORTANT: Write defenseSummary, all rubric rationales, and ALL learningFeedback fields strictly in natural, supportive RUSSIAN."
+        : "Write defenseSummary, all rubric rationales, and all learningFeedback fields in plain, supportive English.";
 
-CRITICAL FAIRNESS RULES:
-1. Grade PROBLEM-SOLVING LOGIC, constraint discipline, and tradeoff clarity — NEVER penalize non-native English grammar, accents, or imperfect phrasing.
-2. Evaluate whether the candidate's timed live defense answers actually prove they authored the written submission (defenseConsistencyScore from 0 to 100). If the written submission is slick/buzzwordy but the timed defense is vague, generic, or contradicts the text, score defenseConsistencyScore below 35.
+    const prompt = `You are a fair, meritocratic Blind Hiring Evaluator & Mentor Agent.
+
+${languageInstruction}
+
+CRITICAL EVALUATION PHILOSOPHY:
+1. We are NOT testing memorized corporate metrics or native-English polish — we are seeing HOW THE CANDIDATE THINKS and WHY they made their choices. Plain, honest common-sense reasoning ("keep volunteers on-site to greet guests and order delivery online") scores HIGHER than slick buzzwords!
+2. Evaluate whether the candidate's timed live defense answers actually explain the WHY behind their written choices (defenseConsistencyScore from 0 to 100). If the written submission is slick/buzzwordy but the timed defense is vague, generic, or contradicts the text, score defenseConsistencyScore below 35.
 3. Provide constructive, respectful, actionable mentor feedback so EVERY candidate learns something valuable even if not shortlisted.
 
 TASK: ${task.title} (${task.role})

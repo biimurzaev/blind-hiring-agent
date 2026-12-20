@@ -11,6 +11,7 @@ const RequestSchema = z.object({
     .string()
     .min(30, "Please write at least 30 characters before starting your defense.")
     .max(12000),
+  lang: z.enum(["en", "ru"]).optional(),
 });
 
 export async function POST(request: Request) {
@@ -36,9 +37,11 @@ export async function POST(request: Request) {
     }
 
     const piiResult = stripPii(parsed.data.submission);
+    const effectiveLang = task.lang || parsed.data.lang || "en";
     const { questions, usedLiveGemini } = await generateDefenseQuestions(
       task,
-      piiResult.sanitizedText
+      piiResult.sanitizedText,
+      effectiveLang
     );
 
     return NextResponse.json({

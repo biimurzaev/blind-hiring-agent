@@ -16,6 +16,7 @@ import {
   Link2,
 } from "lucide-react";
 import { DeliverableFormat, SandboxTask } from "@/lib/types";
+import { useLanguage } from "@/components/LanguageProvider";
 
 interface CreatedRoleResponse {
   roleId: string;
@@ -68,7 +69,46 @@ const PRESETS = [
   },
 ];
 
+const PRESETS_BY_LOCALE = {
+  en: PRESETS,
+  ru: [
+    {
+      label: "Видеомонтажёр подкастов",
+      companyLabel: "Nomad Podcast Studio",
+      roleTitle: "Видеомонтажёр подкастов",
+      deliverableFormat: "link-breakdown" as DeliverableFormat,
+      purpleStyle: "Бодрый темп, сильный хук в первые 2 секунды, чёткая сдача за 24 часа",
+      dealbreakers: "Перегруженные эффекты, пустые паузы или срыв сроков",
+      tuesdayHeadache:
+        "Превратить сырую 60-минутную запись Zoom с лёгким эхом и зависшей камерой ведущего в 1 выпуск YouTube и 3 вертикальных Reels за 24 часа.",
+    },
+    {
+      label: "Ивент- и бренд-фотограф",
+      companyLabel: "Локальный бренд в Бишкеке",
+      roleTitle: "Ивент- и бренд-фотограф",
+      deliverableFormat: "visual" as DeliverableFormat,
+      purpleStyle: "Живые репортажные эмоции, естественные цвета и быстрая отдача в тот же вечер",
+      dealbreakers: "Жёсткая вспышка в лоб и натянутые постановочные кадры",
+      tuesdayHeadache:
+        "Снять 3-часовой вечерний запуск в тёмном лофте в одиночку и отдать 10 готовых вертикальных фото для Stories к 22:00 в тот же вечер.",
+    },
+    {
+      label: "Ивент-координатор",
+      companyLabel: "Молодёжный тех-митап",
+      roleTitle: "Ивент-координатор",
+      deliverableFormat: "written" as DeliverableFormat,
+      purpleStyle: "Спокойствие в хаосе, здравый смысл и инициатива без лишней паники",
+      dealbreakers: "Паника перед гостями или ожидание разрешения на каждый мелкий шаг",
+      tuesdayHeadache:
+        "За 90 минут до митапа на 150 человек задержали рейс спикера, забыли вегетарианские обеды и сгорел HDMI-кабель.",
+    },
+  ],
+};
+
 export default function BuilderPage() {
+  const { locale, t } = useLanguage();
+  const b = t.builder;
+  const activePresets = PRESETS_BY_LOCALE[locale];
   const [companyLabel, setCompanyLabel] = useState("");
   const [roleTitle, setRoleTitle] = useState("");
   const [deliverableFormat, setDeliverableFormat] = useState<DeliverableFormat>("written");
@@ -107,6 +147,7 @@ export default function BuilderPage() {
           purpleStyle,
           dealbreakers,
           tuesdayHeadache,
+          lang: locale,
         }),
       });
       const data = await res.json();
@@ -137,17 +178,10 @@ export default function BuilderPage() {
       <div className="space-y-2">
         <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
           <Sparkles className="h-3.5 w-3.5" />
-          <span>AI Recruiter Task Builder · &ldquo;Purple vs. Green&rdquo; Fit Calibration</span>
+          <span>{b.badge}</span>
         </div>
-        <h1 className="text-3xl font-extrabold text-slate-900 text-balance">
-          Create a Blind 30-Minute Screening Link for Any Role
-        </h1>
-        <p className="text-sm text-slate-600 max-w-2xl text-pretty">
-          Skip reading 100 AI-written CVs. Answer 4 quick questions below — our agent converts your
-          real headache into a <strong className="text-slate-900">fictional, non-commercial sandbox</strong>{" "}
-          (zero free labor), catches ChatGPT fakers live, and ranks applicants who actually think
-          like your team.
-        </p>
+        <h1 className="text-3xl font-extrabold text-slate-900 text-balance">{b.title}</h1>
+        <p className="text-sm text-slate-600 max-w-2xl text-pretty">{b.subtitle}</p>
       </div>
 
       {created ? (
@@ -266,10 +300,10 @@ export default function BuilderPage() {
           {/* Quick Presets */}
           <div className="space-y-2">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Try a 1-Click Role Preset (or type your own below)
+              {b.presetsLabel}
             </p>
             <div className="flex flex-wrap gap-2">
-              {PRESETS.map((p) => (
+              {activePresets.map((p) => (
                 <button
                   key={p.label}
                   type="button"
@@ -285,28 +319,28 @@ export default function BuilderPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                1. Your Company / Team Name
+                {b.companyLabel}
               </label>
               <input
                 type="text"
                 required
                 value={companyLabel}
                 onChange={(e) => setCompanyLabel(e.target.value)}
-                placeholder="e.g., Nomad Coffee Studio"
+                placeholder={b.companyPlaceholder}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Role You Are Hiring For
+                {b.roleLabel}
               </label>
               <input
                 type="text"
                 required
                 value={roleTitle}
                 onChange={(e) => setRoleTitle(e.target.value)}
-                placeholder="e.g., Podcast Video Editor, Event Coordinator..."
+                placeholder={b.rolePlaceholder}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
             </div>
@@ -315,26 +349,26 @@ export default function BuilderPage() {
           {/* Format Selector */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-2">
-              2. Best Deliverable Format for This Role
+              {b.formatLabel}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
                 {
                   id: "written" as DeliverableFormat,
-                  title: "Written Action Plan",
-                  desc: "Events, Ops, Support, Marketing",
+                  title: b.formats.written.title,
+                  desc: b.formats.written.desc,
                   Icon: FileText,
                 },
                 {
                   id: "visual" as DeliverableFormat,
-                  title: "Visual Upload + Notes",
-                  desc: "Photographer, Designer, Social",
+                  title: b.formats.visual.title,
+                  desc: b.formats.visual.desc,
                   Icon: ImageIcon,
                 },
                 {
                   id: "link-breakdown" as DeliverableFormat,
-                  title: "Clip / Workflow Brief",
-                  desc: "Video Editor, Reels, Content",
+                  title: b.formats.linkBreakdown.title,
+                  desc: b.formats.linkBreakdown.desc,
                   Icon: Link2,
                 },
               ].map(({ id, title, desc, Icon }) => (
@@ -364,28 +398,28 @@ export default function BuilderPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                3. Your &ldquo;Purple&rdquo; Thinking Style (What makes you say YES?)
+                {b.purpleLabel}
               </label>
               <textarea
                 required
                 rows={3}
                 value={purpleStyle}
                 onChange={(e) => setPurpleStyle(e.target.value)}
-                placeholder="e.g., Fast scrappy execution over corporate polish; calm under pressure..."
+                placeholder={b.purplePlaceholder}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Dealbreakers (What makes you say NO?)
+                {b.dealbreakersLabel}
               </label>
               <textarea
                 required
                 rows={3}
                 value={dealbreakers}
                 onChange={(e) => setDealbreakers(e.target.value)}
-                placeholder="e.g., Generic buzzwords, waiting for permission, missing deadlines..."
+                placeholder={b.dealbreakersPlaceholder}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
             </div>
@@ -393,20 +427,17 @@ export default function BuilderPage() {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              4. Describe a Typical Tuesday Headache for This Role
+              {b.headacheLabel}
             </label>
             <textarea
               required
               rows={3}
               value={tuesdayHeadache}
               onChange={(e) => setTuesdayHeadache(e.target.value)}
-              placeholder="e.g., Turning a raw 60-minute Zoom podcast with echo into 3 vertical Reels within 24 hours..."
+              placeholder={b.headachePlaceholder}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
-            <p className="mt-1.5 text-[11px] text-slate-500">
-              Anti-exploitation guardrail: Our AI automatically turns this into a fictionalized
-              30-minute sandbox so candidates never do unpaid client work.
-            </p>
+            <p className="mt-1.5 text-[11px] text-slate-500">{b.antiExploitNote}</p>
           </div>
 
           {error && (
@@ -425,12 +456,12 @@ export default function BuilderPage() {
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Building Non-Commercial Sandbox...
+                  {b.submitLoading}
                 </>
               ) : (
                 <>
                   <Sparkles className="h-4 w-4 text-emerald-400" />
-                  Generate Screening Link &amp; Private Inbox
+                  {b.submitIdle}
                 </>
               )}
             </button>

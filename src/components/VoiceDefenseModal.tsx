@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Mic, MicOff, Keyboard, Clock, ArrowRight, ShieldAlert, CheckCircle2 } from "lucide-react";
 import { DefenseAnswer, DefenseQuestion } from "@/lib/types";
+import { Locale, UI_STRINGS } from "@/lib/i18n";
 
 interface SpeechRecognitionEventLike {
   resultIndex: number;
@@ -36,6 +37,7 @@ declare global {
 interface VoiceDefenseModalProps {
   questions: DefenseQuestion[];
   usedLiveGemini: boolean;
+  lang?: Locale;
   onComplete: (answers: DefenseAnswer[]) => void;
   onCancel: () => void;
 }
@@ -43,9 +45,11 @@ interface VoiceDefenseModalProps {
 export function VoiceDefenseModal({
   questions,
   usedLiveGemini,
+  lang = "en",
   onComplete,
   onCancel,
 }: VoiceDefenseModalProps) {
+  const copy = UI_STRINGS[lang].defense;
   const [currentIndex, setCurrentIndex] = useState(0);
   const currentQuestion = questions[currentIndex];
 
@@ -97,7 +101,7 @@ export function VoiceDefenseModal({
       const recognition = new Ctor();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = "en-US";
+      recognition.lang = lang === "ru" ? "ru-RU" : "en-US";
 
       recognition.onresult = (event: SpeechRecognitionEventLike) => {
         let interim = "";
@@ -133,7 +137,7 @@ export function VoiceDefenseModal({
       setMicError("Could not access microphone. Switched to 30-second timed typing fallback.");
       setInputMode("timed-typing");
     }
-  }, []);
+  }, [lang]);
 
   const advanceQuestion = useCallback(() => {
     if (!currentQuestion || submittedRef.current) return;
@@ -202,12 +206,10 @@ export function VoiceDefenseModal({
           <div className="flex items-center gap-2.5">
             <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
             <div>
-              <h2 className="text-sm font-bold tracking-tight">
-                90-Second Timed Live Defense Agent
-              </h2>
+              <h2 className="text-sm font-bold tracking-tight">{copy.title}</h2>
               <p className="text-xs text-slate-400">
-                Question {currentIndex + 1} of {questions.length} ·{" "}
-                {usedLiveGemini ? "Live Gemini 3.5 Flash-Lite" : "Local Defense Mode"}
+                {copy.questionOf} {currentIndex + 1} / {questions.length} ·{" "}
+                {usedLiveGemini ? "Gemini 3.5 Flash-Lite" : "Local Mode"}
               </p>
             </div>
           </div>
@@ -236,7 +238,7 @@ export function VoiceDefenseModal({
           {/* Quoted Target from Submission */}
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-800 mb-1">
-              Inspecting your exact submission
+              {copy.inspectingLabel}
             </p>
             <p className="text-sm text-amber-950 italic">&ldquo;{currentQuestion.targetQuote}&rdquo;</p>
           </div>
@@ -246,9 +248,7 @@ export function VoiceDefenseModal({
             <p className="text-lg font-semibold text-slate-900 leading-snug">
               {currentQuestion.question}
             </p>
-            <p className="mt-1.5 text-xs text-slate-500">
-              Plain-English logic only — accents &amp; non-native grammar are never penalized.
-            </p>
+            <p className="mt-1.5 text-xs text-slate-500">{copy.fairnessNote}</p>
           </div>
 
           {/* Input Mode Toggle */}
@@ -268,7 +268,7 @@ export function VoiceDefenseModal({
                   }`}
                 >
                   <Mic className="h-3.5 w-3.5" />
-                  Live Voice Mic
+                  {copy.voiceBtn}
                 </button>
               )}
 
@@ -285,7 +285,7 @@ export function VoiceDefenseModal({
                 }`}
               >
                 <Keyboard className="h-3.5 w-3.5" />
-                Timed Typing Fallback
+                {copy.typingBtn}
               </button>
             </div>
 
@@ -301,11 +301,11 @@ export function VoiceDefenseModal({
               >
                 {isRecording ? (
                   <>
-                    <MicOff className="h-3.5 w-3.5" /> Stop Mic
+                    <MicOff className="h-3.5 w-3.5" /> {copy.stopMicBtn}
                   </>
                 ) : (
                   <>
-                    <Mic className="h-3.5 w-3.5" /> Click to Speak
+                    <Mic className="h-3.5 w-3.5" /> {copy.speakBtn}
                   </>
                 )}
               </button>
@@ -324,9 +324,9 @@ export function VoiceDefenseModal({
             <label className="block text-xs font-semibold text-slate-600 mb-1.5">
               {inputMode === "voice"
                 ? isRecording
-                  ? "Listening live... speak your answer clearly:"
-                  : "Press 'Click to Speak' above (or type directly below):"
-                : "Type your quick defense before the 30-second clock runs out:"}
+                  ? copy.listeningLabel
+                  : copy.speakPromptLabel
+                : copy.typingPromptLabel}
             </label>
             <textarea
               value={transcript}
@@ -336,10 +336,10 @@ export function VoiceDefenseModal({
               }}
               onPaste={(e) => {
                 e.preventDefault();
-                setMicError("Paste is disabled during the live 90-second defense.");
+                setMicError(copy.pasteBlocked);
               }}
               rows={4}
-              placeholder="Explain your exact reasoning in 2-3 plain sentences..."
+              placeholder={copy.placeholder}
               className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
@@ -354,7 +354,7 @@ export function VoiceDefenseModal({
               }}
               className="text-xs font-medium text-slate-500 hover:text-slate-800"
             >
-              Cancel defense
+              {copy.cancel}
             </button>
 
             <button
@@ -364,11 +364,11 @@ export function VoiceDefenseModal({
             >
               {currentIndex + 1 < questions.length ? (
                 <>
-                  Next Question <ArrowRight className="h-4 w-4" />
+                  {copy.nextQ} <ArrowRight className="h-4 w-4" />
                 </>
               ) : (
                 <>
-                  Finish Defense &amp; Score <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  {copy.finishScore} <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                 </>
               )}
             </button>

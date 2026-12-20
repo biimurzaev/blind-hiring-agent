@@ -10,6 +10,7 @@ import { signVerifiedReport } from "@/lib/verified-link";
 const EvaluateSchema = z.object({
   taskId: z.string().min(1).max(80),
   submission: z.string().min(30).max(12000),
+  lang: z.enum(["en", "ru"]).optional(),
   lockedContact: z.string().max(200).optional(),
   visualDataUrl: z
     .string()
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
     const shortId = crypto.randomBytes(2).toString("hex").toUpperCase();
     const candidateAlias = `Blind-${shortId}`;
 
+    const effectiveLang = task.lang || parsed.data.lang || "en";
     const evaluation = await evaluateSubmissionAndDefense({
       task,
       sanitizedSubmission: piiResult.sanitizedText,
@@ -84,6 +86,7 @@ export async function POST(request: Request) {
       telemetry: parsed.data.telemetry,
       piiRedactionCount: piiResult.totalRedactions,
       candidateAlias,
+      lang: effectiveLang,
     });
 
     const verifiedToken = signVerifiedReport(evaluation);

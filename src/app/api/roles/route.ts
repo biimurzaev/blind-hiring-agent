@@ -16,6 +16,7 @@ const CreateRoleSchema = z.object({
     .string()
     .min(10, "Describe a typical Tuesday problem for this role.")
     .max(1200),
+  lang: z.enum(["en", "ru"]).optional(),
 });
 
 export async function POST(request: Request) {

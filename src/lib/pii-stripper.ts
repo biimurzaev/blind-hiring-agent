@@ -27,19 +27,19 @@ const PII_RULES: PiiRule[] = [
   {
     category: "university",
     pattern:
-      /\b(?:AUCA|American University of Central Asia|KRSU|Ala-Too International University|Kyrgyz National University|Manas University|UCA|University of Central Asia|Nazarbayev University|KIMEP|Harvard University|Stanford University|MIT|Oxford University|Cambridge University|[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3}\s+(?:University|College|Institute of Technology|Academy))\b/g,
+      /\b(?:AUCA|American University of Central Asia|KRSU|Ala-Too International University|Kyrgyz National University|Manas University|UCA|University of Central Asia|Nazarbayev University|KIMEP|Harvard University|Stanford University|MIT|Oxford University|Cambridge University|[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3}\s+(?:University|College|Institute of Technology|Academy))\b|(?:^|[^\p{L}])(?:АУЦА|КРСУ|КНУ|КГТУ|Ала-Тоо|Манас|МГУ|ВШЭ|СПбГУ|КИМЭП|Назарбаев Университет)(?=$|[^\p{L}])/gu,
     replacement: "[REDACTED_UNIVERSITY]",
   },
   {
     category: "identity",
     pattern:
-      /\b(?:my name is|i am|i'm|signed,|best regards,|regards,|sincerely,)\s+([A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+){0,2})/gi,
+      /(?:\b(?:my name is|i am|i'm|signed,|best regards,|regards,|sincerely,)\s+([A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+){0,2}))|(?:(?:меня зовут|с уважением,|от:)\s+([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){0,2}))/gi,
     replacement: "[REDACTED_NAME]",
   },
   {
     category: "age_gender",
     pattern:
-      /\b(?:\d{2}[\s-]year[\s-]old|\b(?:male|female|man|woman|boy|girl|he\/him|she\/her|they\/them)\b)/gi,
+      /\b(?:\d{2}[\s-]year[\s-]old|\b(?:male|female|man|woman|boy|girl|he\/him|she\/her|they\/them)\b)|(?:^|[^\p{L}])(?:\d{2}\s*(?:лет|года|год)|мужчина|женщина|парень|девушка)(?=$|[^\p{L}])/giu,
     replacement: "[REDACTED_DEMOGRAPHIC]",
   },
 ];
@@ -58,24 +58,31 @@ export function stripPii(rawText: string): PiiStripResult {
     let count = 0;
     let firstPreview = "";
 
-    sanitizedText = sanitizedText.replace(rule.pattern, (fullMatch, capturedGroup) => {
-      if (rule.category === "phone" && !isLikelyPhoneNumber(fullMatch)) {
-        return fullMatch;
-      }
+    sanitizedText = sanitizedText.replace(
+      rule.pattern,
+      (fullMatch, cap1, cap2) => {
+        if (rule.category === "phone" && !isLikelyPhoneNumber(fullMatch)) {
+          return fullMatch;
+        }
 
-      count += 1;
-      if (!firstPreview) {
-        firstPreview = fullMatch.length > 28 ? `${fullMatch.slice(0, 25)}...` : fullMatch;
-      }
+        count += 1;
+        if (!firstPreview) {
+          firstPreview = fullMatch.length > 28 ? `${fullMatch.slice(0, 25)}...` : fullMatch;
+        }
 
-      // Preserve the intro phrase ("my name is ") when redacting self-introduced names
-      if (rule.category === "identity" && typeof capturedGroup === "string") {
-        const prefix = fullMatch.slice(0, fullMatch.length - capturedGroup.length);
-        return `${prefix}${rule.replacement}`;
-      }
+        // Preserve leading boundary character for Cyrillic patterns if matched
+        const leadingSpace = /^[\s,(]/.test(fullMatch) ? fullMatch[0] : "";
 
-      return rule.replacement;
-    });
+        // Preserve the intro phrase ("my name is " / "меня зовут ") when redacting names
+        const capturedGroup = typeof cap1 === "string" ? cap1 : typeof cap2 === "string" ? cap2 : null;
+        if (rule.category === "identity" && capturedGroup) {
+          const prefix = fullMatch.slice(0, fullMatch.length - capturedGroup.length);
+          return `${prefix}${rule.replacement}`;
+        }
+
+        return `${leadingSpace}${rule.replacement}`;
+      }
+    );
 
     if (count > 0) {
       redactions.push({

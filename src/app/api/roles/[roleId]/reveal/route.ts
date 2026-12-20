@@ -5,9 +5,10 @@ import {
   revealSubmissionContact,
   verifyDashboardKey,
 } from "@/lib/db";
+import { getCurrentRecruiter } from "@/lib/auth";
 
 const RevealSchema = z.object({
-  dashboardKey: z.string().min(8).max(128),
+  dashboardKey: z.string().max(128).optional(),
   submissionId: z.string().min(1).max(80),
 });
 
@@ -29,8 +30,14 @@ export async function POST(
       return NextResponse.json({ error: "Screening role not found." }, { status: 404 });
     }
 
-    if (!verifyDashboardKey(role.dashboardKey, parsed.data.dashboardKey)) {
-      return NextResponse.json({ error: "Unauthorized dashboard key." }, { status: 403 });
+    const currentRecruiter = await getCurrentRecruiter();
+    const isOwner = Boolean(currentRecruiter && role.ownerId && currentRecruiter.id === role.ownerId);
+    const hasValidKey = Boolean(
+      parsed.data.dashboardKey && verifyDashboardKey(role.dashboardKey, parsed.data.dashboardKey)
+    );
+
+    if (!isOwner && !hasValidKey) {
+      return NextResponse.json({ error: "Unauthorized recruiter access." }, { status: 403 });
     }
 
     const updated = await revealSubmissionContact(role.id, parsed.data.submissionId);

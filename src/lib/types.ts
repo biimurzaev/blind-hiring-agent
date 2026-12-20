@@ -126,8 +126,17 @@ export interface DemoCandidate {
 
 export type DeliverableFormat = "written" | "visual" | "link-breakdown";
 
+export interface RecruiterRecord {
+  id: string;
+  email: string;
+  companyName: string;
+  passwordHash: string;
+  createdAt: string;
+}
+
 export interface ScreeningRoleRecord {
   id: string;
+  ownerId?: string | null;
   dashboardKey: string;
   companyLabel: string;
   roleTitle: string;

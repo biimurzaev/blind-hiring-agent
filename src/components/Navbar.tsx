@@ -1,13 +1,32 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShieldCheck, LayoutGrid, Wrench, HelpCircle } from "lucide-react";
+import { ShieldCheck, LayoutGrid, Wrench, HelpCircle, Briefcase, LogIn } from "lucide-react";
 import { useLanguage } from "./LanguageProvider";
 
 export function Navbar() {
   const pathname = usePathname();
   const { locale, setLocale, t } = useLanguage();
+  const [signedInCompany, setSignedInCompany] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((data) => {
+        if (active && data?.user?.companyName) {
+          setSignedInCompany(data.user.companyName);
+        } else if (active) {
+          setSignedInCompany(null);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
@@ -76,6 +95,36 @@ export function Navbar() {
               RU
             </button>
           </div>
+
+          {signedInCompany ? (
+            <Link
+              href="/my-roles"
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+                pathname === "/my-roles"
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <Briefcase className="h-3.5 w-3.5 text-emerald-600" />
+              <span className="hidden sm:inline">
+                {locale === "ru" ? "Мои вакансии" : "My Roles"}
+              </span>
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+                pathname === "/login"
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <LogIn className="h-3.5 w-3.5 text-slate-600" />
+              <span className="hidden sm:inline">
+                {locale === "ru" ? "Войти" : "Login"}
+              </span>
+            </Link>
+          )}
 
           <Link
             href="/builder"

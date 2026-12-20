@@ -3,9 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { ScreeningRoleRecord, StoredSubmissionRecord } from "./types";
+import { RecruiterRecord, ScreeningRoleRecord, StoredSubmissionRecord } from "./types";
 
 interface LocalDbFile {
+  recruiters: RecruiterRecord[];
   roles: ScreeningRoleRecord[];
   submissions: StoredSubmissionRecord[];
 }
@@ -24,17 +25,18 @@ function getLocalDbPath(): string {
 function readLocalDb(): LocalDbFile {
   const filePath = getLocalDbPath();
   if (!fs.existsSync(/*turbopackIgnore: true*/ filePath)) {
-    return { roles: [], submissions: [] };
+    return { recruiters: [], roles: [], submissions: [] };
   }
   try {
     const raw = fs.readFileSync(/*turbopackIgnore: true*/ filePath, "utf8");
     const parsed = JSON.parse(raw) as Partial<LocalDbFile>;
     return {
+      recruiters: Array.isArray(parsed.recruiters) ? parsed.recruiters : [],
       roles: Array.isArray(parsed.roles) ? parsed.roles : [],
       submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
     };
   } catch {
-    return { roles: [], submissions: [] };
+    return { recruiters: [], roles: [], submissions: [] };
   }
 }
 
@@ -70,6 +72,103 @@ export function verifyDashboardKey(expected: string, provided: string): boolean 
   return crypto.timingSafeEqual(a, b);
 }
 
+export async function createRecruiter(recruiter: RecruiterRecord): Promise<void> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { error } = await supabase.from("recruiters").insert({
+      id: recruiter.id,
+      email: recruiter.email.toLowerCase(),
+      company_name: recruiter.companyName,
+      password_hash: recruiter.passwordHash,
+      created_at: recruiter.createdAt,
+    });
+    if (error) {
+      throw new Error(`Supabase create recruiter failed: ${error.message}`);
+    }
+    return;
+  }
+
+  const db = readLocalDb();
+  db.recruiters.push({ ...recruiter, email: recruiter.email.toLowerCase() });
+  writeLocalDb(db);
+}
+
+export async function getRecruiterByEmail(email: string): Promise<RecruiterRecord | null> {
+  const normalized = email.trim().toLowerCase();
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("recruiters")
+      .select("*")
+      .eq("email", normalized)
+      .maybeSingle();
+    if (error || !data) return null;
+    return {
+      id: data.id,
+      email: data.email,
+      companyName: data.company_name,
+      passwordHash: data.password_hash,
+      createdAt: data.created_at,
+    };
+  }
+
+  const db = readLocalDb();
+  return db.recruiters.find((r) => r.email === normalized) || null;
+}
+
+export async function listRolesByOwner(ownerId: string): Promise<
+  (ScreeningRoleRecord & { submissionCount: number; verifiedCount: number })[]
+> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data: rolesData, error } = await supabase
+      .from("screening_roles")
+      .select("*")
+      .eq("owner_id", ownerId)
+      .order("created_at", { ascending: false });
+
+    if (error || !rolesData) return [];
+
+    const results = await Promise.all(
+      rolesData.map(async (row) => {
+        const subs = await listSubmissionsForRole(row.id);
+        return {
+          id: row.id,
+          ownerId: row.owner_id,
+          dashboardKey: row.dashboard_key,
+          companyLabel: row.company_label,
+          roleTitle: row.role_title,
+          category: row.category,
+          deliverableFormat: row.deliverable_format,
+          purpleStyle: row.purple_style,
+          dealbreakers: row.dealbreakers,
+          task: row.task_json,
+          createdAt: row.created_at,
+          submissionCount: subs.length,
+          verifiedCount: subs.filter(
+            (s) => s.evaluation.authorship.verdict === "Verified Human Author"
+          ).length,
+        };
+      })
+    );
+    return results;
+  }
+
+  const db = readLocalDb();
+  return db.roles
+    .filter((r) => r.ownerId === ownerId)
+    .map((role) => {
+      const subs = db.submissions.filter((s) => s.roleId === role.id);
+      return {
+        ...role,
+        submissionCount: subs.length,
+        verifiedCount: subs.filter(
+          (s) => s.evaluation.authorship.verdict === "Verified Human Author"
+        ).length,
+      };
+    });
+}
+
 export async function saveScreeningRole(role: ScreeningRoleRecord): Promise<{
   storageMode: "supabase" | "local";
 }> {
@@ -77,6 +176,7 @@ export async function saveScreeningRole(role: ScreeningRoleRecord): Promise<{
   if (supabase) {
     const { error } = await supabase.from("screening_roles").insert({
       id: role.id,
+      owner_id: role.ownerId || null,
       dashboard_key: role.dashboardKey,
       company_label: role.companyLabel,
       role_title: role.roleTitle,
@@ -111,6 +211,7 @@ export async function getScreeningRoleById(roleId: string): Promise<ScreeningRol
     if (error || !data) return null;
     return {
       id: data.id,
+      ownerId: data.owner_id,
       dashboardKey: data.dashboard_key,
       companyLabel: data.company_label,
       roleTitle: data.role_title,

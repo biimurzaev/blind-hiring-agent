@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { generateCustomScreeningRole } from "@/lib/task-builder";
 import { saveScreeningRole } from "@/lib/db";
+import { getCurrentRecruiter } from "@/lib/auth";
 
 const CreateRoleSchema = z.object({
   companyLabel: z.string().min(1, "Enter your team or project name.").max(80),
@@ -31,7 +32,11 @@ export async function POST(request: Request) {
       );
     }
 
+    const currentRecruiter = await getCurrentRecruiter();
     const { role, usedLiveGemini } = await generateCustomScreeningRole(parsed.data);
+    if (currentRecruiter) {
+      role.ownerId = currentRecruiter.id;
+    }
     const { storageMode } = await saveScreeningRole(role);
 
     return NextResponse.json({

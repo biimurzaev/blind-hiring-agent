@@ -48,9 +48,10 @@ function RecruiterDashboardContent() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(
-        `/api/roles/${encodeURIComponent(roleId)}?key=${encodeURIComponent(dashboardKey)}`
-      );
+      const qs = dashboardKey
+        ? `mode=dashboard&key=${encodeURIComponent(dashboardKey)}`
+        : "mode=dashboard";
+      const res = await fetch(`/api/roles/${encodeURIComponent(roleId)}?${qs}`);
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Could not load recruiter dashboard.");
@@ -69,10 +70,10 @@ function RecruiterDashboardContent() {
   };
 
   useEffect(() => {
-    if (roleId && dashboardKey) {
+    if (roleId) {
       loadDashboard();
     } else {
-      setError("Missing secret recruiter dashboard key in URL.");
+      setError("Missing role ID.");
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

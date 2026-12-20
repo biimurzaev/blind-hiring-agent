@@ -5,6 +5,7 @@ import {
   listSubmissionsForRole,
   verifyDashboardKey,
 } from "@/lib/db";
+import { getCurrentRecruiter } from "@/lib/auth";
 
 export async function GET(
   request: Request,
@@ -19,9 +20,10 @@ export async function GET(
 
   const { searchParams } = new URL(request.url);
   const providedKey = searchParams.get("key") || "";
+  const wantDashboard = searchParams.get("mode") === "dashboard" || Boolean(providedKey);
 
   // Public candidate-safe response (never exposes dashboardKey or submissions)
-  if (!providedKey) {
+  if (!wantDashboard) {
     return NextResponse.json({
       role: {
         id: role.id,
@@ -36,10 +38,14 @@ export async function GET(
     });
   }
 
-  // Private recruiter dashboard response (strict constant-time key verification)
-  if (!verifyDashboardKey(role.dashboardKey, providedKey)) {
+  // Private recruiter dashboard response: allowed if logged-in owner OR valid secret key
+  const currentRecruiter = await getCurrentRecruiter();
+  const isOwner = Boolean(currentRecruiter && role.ownerId && currentRecruiter.id === role.ownerId);
+  const hasValidKey = Boolean(providedKey && verifyDashboardKey(role.dashboardKey, providedKey));
+
+  if (!isOwner && !hasValidKey) {
     return NextResponse.json(
-      { error: "Invalid recruiter dashboard key." },
+      { error: "Invalid recruiter dashboard key or account access." },
       { status: 403 }
     );
   }

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { ScreeningRoleRecord, StoredSubmissionRecord } from "./types";
@@ -10,7 +11,14 @@ interface LocalDbFile {
 }
 
 function getLocalDbPath(): string {
-  return process.env.BLINDPROOF_LOCAL_DB_PATH || path.join(process.cwd(), ".data", "blindproof-db.json");
+  if (process.env.BLINDPROOF_LOCAL_DB_PATH) {
+    return process.env.BLINDPROOF_LOCAL_DB_PATH;
+  }
+  // On Vercel serverless, process.cwd() is read-only; use os.tmpdir() safely
+  if (process.env.VERCEL) {
+    return path.join(os.tmpdir(), "blindproof-db.json");
+  }
+  return path.join(process.cwd(), ".data", "blindproof-db.json");
 }
 
 function readLocalDb(): LocalDbFile {

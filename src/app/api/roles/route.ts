@@ -53,9 +53,10 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("Create role API error:", error);
-    return NextResponse.json(
-      { error: "Could not build custom screening role. Please try again." },
-      { status: 500 }
-    );
+    const detail = error instanceof Error ? error.message : "Unknown error";
+    const safeDetail = detail.startsWith("Supabase")
+      ? detail
+      : "Could not build custom screening role. Please try again.";
+    return NextResponse.json({ error: safeDetail }, { status: 500 });
   }
 }

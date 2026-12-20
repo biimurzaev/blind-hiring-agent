@@ -43,6 +43,15 @@ export function computeAuthorshipBreakdown(
     signals.push(`Unusually fast submission (${telemetry.totalChars} chars in ${telemetry.elapsedSeconds}s)`);
   }
 
+  const cancelCount = telemetry.defenseCancelCount ?? 0;
+  if (cancelCount >= 2) {
+    behavioralScore -= 45;
+    signals.push(`Abandoned live defense mid-session (${cancelCount} restarts logged)`);
+  } else if (cancelCount === 1) {
+    behavioralScore -= 25;
+    signals.push("Abandoned live defense mid-session (1 restart logged)");
+  }
+
   const answeredCount = answers.filter((a) => a.transcript.trim().length >= 20).length;
   if (answers.length > 0 && answeredCount === answers.length) {
     const avgSec = Math.round(

@@ -88,7 +88,8 @@ function buildFallbackDefenseQuestions(
 export async function generateDefenseQuestions(
   task: SandboxTask,
   sanitizedSubmission: string,
-  lang: "en" | "ru" = task.lang || "en"
+  lang: "en" | "ru" = task.lang || "en",
+  retryAttempt = 0
 ): Promise<{ questions: DefenseQuestion[]; usedLiveGemini: boolean }> {
   const ai = getGeminiClient();
   if (!ai) {
@@ -104,9 +105,15 @@ export async function generateDefenseQuestions(
         ? "IMPORTANT: Write ALL questions and targetQuotes strictly in natural, clear RUSSIAN."
         : "Write ALL questions and targetQuotes in plain, clear English.";
 
+    const retryInstruction =
+      retryAttempt > 0
+        ? `ANTI-CHEAT RETRY ALERT (Attempt #${retryAttempt + 1}): This candidate previously exited mid-defense after seeing a question. You MUST probe 3 COMPLETELY DIFFERENT parts/angles of their submission with fresh, unexpected 'What if?' curveballs!`
+        : "";
+
     const prompt = `You are a fair, sharp "Defense Agent" checking HOW a job candidate actually thinks (and verifying they did not copy-paste from ChatGPT).
 
 ${languageInstruction}
+${retryInstruction}
 
 CORE PHILOSOPHY:
 - Do NOT quiz them on fancy corporate jargon or memorized textbook metrics.

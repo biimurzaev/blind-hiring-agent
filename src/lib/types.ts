@@ -54,6 +54,7 @@ export interface WorkspaceTelemetry {
   totalChars: number;
   tabSwitchCount: number;
   keystrokeCount: number;
+  defenseCancelCount?: number;
 }
 
 export interface DefenseQuestion {

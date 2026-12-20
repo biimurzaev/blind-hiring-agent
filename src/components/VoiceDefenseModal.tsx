@@ -49,7 +49,7 @@ interface VoiceDefenseModalProps {
   usedLiveGemini: boolean;
   lang?: Locale;
   onComplete: (answers: DefenseAnswer[]) => void;
-  onCancel: () => void;
+  onCancel: (abandonedAfterReveal: boolean) => void;
 }
 
 const READ_WINDOW_SECONDS = 12;
@@ -76,6 +76,7 @@ export function VoiceDefenseModal({
   const [isRecording, setIsRecording] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [micError, setMicError] = useState<string | null>(null);
+  const [confirmExit, setConfirmExit] = useState(false);
   const [collectedAnswers, setCollectedAnswers] = useState<DefenseAnswer[]>([]);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -316,7 +317,7 @@ export function VoiceDefenseModal({
             <div className="flex items-center justify-between pt-2">
               <button
                 type="button"
-                onClick={onCancel}
+                onClick={() => onCancel(false)}
                 className="text-xs font-medium text-slate-500 hover:text-slate-800"
               >
                 {copy.cancel}
@@ -541,14 +542,40 @@ export function VoiceDefenseModal({
                 />
               </div>
 
+              {confirmExit && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-rose-900">
+                  <span>
+                    {isRu
+                      ? "Внимание: выход после показа вопроса фиксируется в рейтинге подлинности, а при повторе будут сгенерированы совершенно другие вопросы."
+                      : "Warning: Leaving after seeing a question is logged in your Authorship Score, and retrying will generate completely different questions."}
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmExit(false)}
+                      className="rounded-lg bg-white border border-slate-300 px-2.5 py-1 font-semibold text-slate-800"
+                    >
+                      {isRu ? "Остаться" : "Stay"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopRecording();
+                        onCancel(true);
+                      }}
+                      className="rounded-lg bg-rose-600 px-2.5 py-1 font-semibold text-white"
+                    >
+                      {isRu ? "Выйти всё равно" : "Exit Anyway"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-between pt-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    stopRecording();
-                    onCancel();
-                  }}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-800"
+                  onClick={() => setConfirmExit(true)}
+                  className="text-xs font-medium text-slate-500 hover:text-rose-700"
                 >
                   {copy.cancel}
                 </button>

@@ -47,6 +47,7 @@ function WorkspaceContent() {
   const [pastedChars, setPastedChars] = useState(0);
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
   const [keystrokeCount, setKeystrokeCount] = useState(0);
+  const [defenseCancelCount, setDefenseCancelCount] = useState(0);
 
   // Defense flow states
   const [loadingStage, setLoadingStage] = useState<null | "questions" | "evaluating">(null);
@@ -93,7 +94,12 @@ function WorkspaceContent() {
       const res = await fetch("/api/defense/questions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskId: task.id, submission, lang: locale }),
+        body: JSON.stringify({
+          taskId: task.id,
+          submission,
+          lang: locale,
+          retryAttempt: defenseCancelCount,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -120,6 +126,7 @@ function WorkspaceContent() {
       totalChars: Math.max(1, submission.length),
       tabSwitchCount,
       keystrokeCount,
+      defenseCancelCount,
     };
 
     try {
@@ -360,7 +367,12 @@ function WorkspaceContent() {
           usedLiveGemini={usedLiveGeminiForQuestions}
           lang={locale}
           onComplete={handleDefenseComplete}
-          onCancel={() => setDefenseQuestions(null)}
+          onCancel={(abandonedAfterReveal) => {
+            if (abandonedAfterReveal) {
+              setDefenseCancelCount((c) => c + 1);
+            }
+            setDefenseQuestions(null);
+          }}
         />
       )}
     </div>

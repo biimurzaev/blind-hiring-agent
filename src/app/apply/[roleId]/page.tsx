@@ -56,6 +56,7 @@ function ApplyRoleContent() {
   const [pastedChars, setPastedChars] = useState(0);
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
   const [keystrokeCount, setKeystrokeCount] = useState(0);
+  const [defenseCancelCount, setDefenseCancelCount] = useState(0);
 
   const [loadingStage, setLoadingStage] = useState<null | "questions" | "evaluating">(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -139,7 +140,12 @@ function ApplyRoleContent() {
       const res = await fetch("/api/defense/questions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskId: role.id, submission, lang: roleLang }),
+        body: JSON.stringify({
+          taskId: role.id,
+          submission,
+          lang: roleLang,
+          retryAttempt: defenseCancelCount,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to generate defense questions.");
@@ -165,6 +171,7 @@ function ApplyRoleContent() {
       totalChars: Math.max(1, submission.length),
       tabSwitchCount,
       keystrokeCount,
+      defenseCancelCount,
     };
 
     try {
@@ -419,7 +426,12 @@ function ApplyRoleContent() {
           usedLiveGemini={usedLiveGemini}
           lang={roleLang}
           onComplete={handleDefenseComplete}
-          onCancel={() => setDefenseQuestions(null)}
+          onCancel={(abandonedAfterReveal) => {
+            if (abandonedAfterReveal) {
+              setDefenseCancelCount((c) => c + 1);
+            }
+            setDefenseQuestions(null);
+          }}
         />
       )}
     </div>

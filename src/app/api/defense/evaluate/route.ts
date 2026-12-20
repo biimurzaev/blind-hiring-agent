@@ -32,6 +32,7 @@ const EvaluateSchema = z.object({
     totalChars: z.number().int().min(1).max(50000),
     tabSwitchCount: z.number().int().min(0).max(500),
     keystrokeCount: z.number().int().min(0).max(100000),
+    defenseCancelCount: z.number().int().min(0).max(50).optional(),
   }),
   answers: z
     .array(

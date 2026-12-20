@@ -71,4 +71,36 @@ describe("computeAuthorshipBreakdown", () => {
     expect(result.verdict).toBe("High AI-Copy Risk");
     expect(result.pasteRatio).toBeGreaterThan(0.8);
   });
+
+  it("penalizes abandoning live defense mid-session and logs restart signal", () => {
+    const cleanTelemetry: WorkspaceTelemetry = {
+      elapsedSeconds: 600,
+      pasteCount: 0,
+      pastedChars: 0,
+      totalChars: 600,
+      tabSwitchCount: 0,
+      keystrokeCount: 650,
+      defenseCancelCount: 0,
+    };
+    const canceledTelemetry: WorkspaceTelemetry = {
+      ...cleanTelemetry,
+      defenseCancelCount: 2,
+    };
+    const answers: DefenseAnswer[] = [
+      {
+        questionId: "q1",
+        question: "Why keep volunteers on-site?",
+        transcript: "Because we need them at the doors to greet guests while ordering food online.",
+        inputMode: "voice",
+        responseSeconds: 15,
+        timeLimitSeconds: 30,
+      },
+    ];
+
+    const cleanResult = computeAuthorshipBreakdown(cleanTelemetry, answers, 85);
+    const penalizedResult = computeAuthorshipBreakdown(canceledTelemetry, answers, 85);
+
+    expect(penalizedResult.score).toBeLessThan(cleanResult.score - 10);
+    expect(penalizedResult.signals.some((s) => s.includes("2 restarts logged"))).toBe(true);
+  });
 });

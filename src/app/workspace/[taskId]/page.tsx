@@ -45,6 +45,7 @@ function WorkspaceContent() {
   const startTimeRef = useRef<number>(Date.now());
   const [pasteCount, setPasteCount] = useState(0);
   const [pastedChars, setPastedChars] = useState(0);
+  const [pastedSnippets, setPastedSnippets] = useState<string[]>([]);
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
   const [keystrokeCount, setKeystrokeCount] = useState(0);
   const [defenseCancelCount, setDefenseCancelCount] = useState(0);
@@ -127,6 +128,7 @@ function WorkspaceContent() {
       tabSwitchCount,
       keystrokeCount,
       defenseCancelCount,
+      pastedSnippets,
     };
 
     try {
@@ -282,6 +284,9 @@ function WorkspaceContent() {
                   const pasted = e.clipboardData.getData("text");
                   setPasteCount((c) => c + 1);
                   setPastedChars((p) => p + pasted.length);
+                  if (pasted.trim().length >= 12) {
+                    setPastedSnippets((prev) => [...prev, pasted.trim()].slice(-10));
+                  }
                 }}
                 rows={15}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50/60 p-4 font-mono text-sm text-slate-900 leading-relaxed focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"

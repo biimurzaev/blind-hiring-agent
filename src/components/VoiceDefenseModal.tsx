@@ -70,7 +70,7 @@ export function VoiceDefenseModal({
   const currentQuestion = questions[currentIndex];
 
   const [readSecondsLeft, setReadSecondsLeft] = useState(READ_WINDOW_SECONDS);
-  const [secondsLeft, setSecondsLeft] = useState(currentQuestion?.timeLimitSeconds ?? 30);
+  const [secondsLeft, setSecondsLeft] = useState(currentQuestion?.timeLimitSeconds ?? 60);
   const [inputMode, setInputMode] = useState<"voice" | "timed-typing">("voice");
   const [speechSupported, setSpeechSupported] = useState(true);
   const [isRecording, setIsRecording] = useState(false);
@@ -169,7 +169,7 @@ export function VoiceDefenseModal({
     (mode: "voice" | "timed-typing") => {
       setInputMode(mode);
       setPhase("answering");
-      setSecondsLeft(currentQuestion?.timeLimitSeconds ?? 30);
+      setSecondsLeft(currentQuestion?.timeLimitSeconds ?? 60);
       if (mode === "voice" && speechSupported) {
         startRecording();
       }
@@ -217,27 +217,48 @@ export function VoiceDefenseModal({
     transcript,
   ]);
 
+  // Store latest callbacks in refs so typing never resets the 1-second interval!
+  const advanceRef = useRef(advanceQuestion);
+  useEffect(() => {
+    advanceRef.current = advanceQuestion;
+  }, [advanceQuestion]);
+
+  const beginRef = useRef(beginAnswering);
+  useEffect(() => {
+    beginRef.current = beginAnswering;
+  }, [beginAnswering]);
+
   // Phase 1 timer: 12-second calm reading window before auto-starting answer clock
   useEffect(() => {
     if (phase !== "reading" || !currentQuestion) return;
-    if (readSecondsLeft <= 0) {
-      beginAnswering(speechSupported ? inputMode : "timed-typing");
-      return;
-    }
-    const timer = setTimeout(() => setReadSecondsLeft((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [phase, readSecondsLeft, currentQuestion, beginAnswering, speechSupported, inputMode]);
+    const interval = setInterval(() => {
+      setReadSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          setTimeout(() => beginRef.current(speechSupported ? inputMode : "timed-typing"), 0);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [phase, currentIndex, currentQuestion, speechSupported, inputMode]);
 
-  // Phase 2 timer: 30-second active answer countdown
+  // Phase 2 timer: 60-second active answer countdown (never freezes while typing!)
   useEffect(() => {
     if (phase !== "answering" || !currentQuestion) return;
-    if (secondsLeft <= 0) {
-      advanceQuestion();
-      return;
-    }
-    const timer = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [phase, secondsLeft, currentQuestion, advanceQuestion]);
+    const interval = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          setTimeout(() => advanceRef.current(), 0);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [phase, currentIndex, currentQuestion]);
 
   useEffect(() => {
     return () => stopRecording();
@@ -290,8 +311,8 @@ export function VoiceDefenseModal({
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
                 <p className="font-bold text-slate-900">
                   {isRu
-                    ? "2. 30 секунд на ответ после нажатия «Начать ответ / Запись»"
-                    : "2. 30 seconds starts right after you press Record / Start"}
+                    ? "2. 60 секунд (1 минута) на ответ после нажатия «Начать ответ / Запись»"
+                    : "2. 60 seconds (1 minute) starts right after you press Record / Start"}
                 </p>
                 <p className="text-xs text-slate-600 mt-0.5">
                   {isRu
@@ -385,7 +406,9 @@ export function VoiceDefenseModal({
                 {isRu ? "Чтение" : "Read"} 0:{readSecondsLeft.toString().padStart(2, "0")}
               </span>
             ) : (
-              <span>0:{secondsLeft.toString().padStart(2, "0")}</span>
+              <span>
+                {Math.floor(secondsLeft / 60)}:{(secondsLeft % 60).toString().padStart(2, "0")}
+              </span>
             )}
           </div>
         </div>
@@ -419,8 +442,8 @@ export function VoiceDefenseModal({
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 text-center space-y-4">
               <p className="text-xs font-semibold text-emerald-900">
                 {isRu
-                  ? "Прочитайте вопрос спокойно. 30-секундный таймер начнётся, когда вы нажмёте кнопку ниже:"
-                  : "Read the question calmly. Your 30-second answer clock starts the moment you press below:"}
+                  ? "Прочитайте вопрос спокойно. Таймер 1 минута начнётся, когда вы нажмёте кнопку ниже:"
+                  : "Read the question calmly. Your 1-minute answer clock starts the moment you press below:"}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 {speechSupported && (
@@ -431,7 +454,7 @@ export function VoiceDefenseModal({
                   >
                     <Mic className="h-4 w-4" />
                     <span>
-                      {isRu ? "Нажать запись и начать 30 сек." : "Press Record & Start 30s Timer"}
+                      {isRu ? "Нажать запись и начать (1 мин.)" : "Press Record & Start (1 min)"}
                     </span>
                   </button>
                 )}
@@ -443,7 +466,7 @@ export function VoiceDefenseModal({
                 >
                   <Keyboard className="h-4 w-4" />
                   <span>
-                    {isRu ? "Ответить текстом (30 сек.)" : "Use Timed Typing (30s)"}
+                    {isRu ? "Ответить текстом (1 мин.)" : "Use Timed Typing (1 min)"}
                   </span>
                 </button>
               </div>

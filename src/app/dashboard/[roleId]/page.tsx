@@ -29,6 +29,55 @@ type BlindSubmission = Omit<StoredSubmissionRecord, "lockedContact"> & {
   lockedContact: string | null;
 };
 
+function renderWithPasteHighlights(text: string, pastedSnippets?: string[]) {
+  if (!pastedSnippets || pastedSnippets.length === 0) {
+    return text;
+  }
+
+  // Find non-overlapping ranges of pasted snippets inside the sanitized submission
+  const ranges: { start: number; end: number }[] = [];
+  for (const rawSnippet of pastedSnippets) {
+    const snippet = rawSnippet.trim();
+    if (snippet.length < 12) continue;
+    let searchFrom = 0;
+    while (searchFrom < text.length) {
+      const idx = text.indexOf(snippet, searchFrom);
+      if (idx === -1) break;
+      const end = idx + snippet.length;
+      const overlaps = ranges.some((r) => idx < r.end && end > r.start);
+      if (!overlaps) {
+        ranges.push({ start: idx, end });
+      }
+      searchFrom = end;
+    }
+  }
+
+  if (ranges.length === 0) return text;
+  ranges.sort((a, b) => a.start - b.start);
+
+  const nodes: React.ReactNode[] = [];
+  let cursor = 0;
+  ranges.forEach((range, i) => {
+    if (range.start > cursor) {
+      nodes.push(<span key={`t-${i}`}>{text.slice(cursor, range.start)}</span>);
+    }
+    nodes.push(
+      <mark
+        key={`p-${i}`}
+        title="Pasted from clipboard"
+        className="rounded bg-rose-100 px-1 py-0.5 text-rose-950 ring-1 ring-rose-300"
+      >
+        {text.slice(range.start, range.end)}
+      </mark>
+    );
+    cursor = range.end;
+  });
+  if (cursor < text.length) {
+    nodes.push(<span key="t-end">{text.slice(cursor)}</span>);
+  }
+  return nodes;
+}
+
 function RecruiterDashboardContent() {
   const params = useParams<{ roleId: string }>();
   const searchParams = useSearchParams();
@@ -301,11 +350,23 @@ function RecruiterDashboardContent() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-1.5">
-                      PII-Stripped Submission
-                    </p>
-                    <pre className="whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-xs text-slate-800 max-h-64 overflow-y-auto">
-                      {selected.sanitizedSubmission}
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+                        PII-Stripped Submission
+                      </p>
+                      {selected.evaluation.pastedSnippets &&
+                        selected.evaluation.pastedSnippets.length > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 border border-rose-200 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
+                            Red highlight = Copy-pasted ({selected.evaluation.pastedSnippets.length} block
+                            {selected.evaluation.pastedSnippets.length > 1 ? "s" : ""})
+                          </span>
+                        )}
+                    </div>
+                    <pre className="whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-xs text-slate-800 max-h-64 overflow-y-auto leading-relaxed">
+                      {renderWithPasteHighlights(
+                        selected.sanitizedSubmission,
+                        selected.evaluation.pastedSnippets
+                      )}
                     </pre>
                   </div>
 

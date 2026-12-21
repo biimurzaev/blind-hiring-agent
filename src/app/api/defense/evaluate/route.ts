@@ -33,6 +33,7 @@ const EvaluateSchema = z.object({
     tabSwitchCount: z.number().int().min(0).max(500),
     keystrokeCount: z.number().int().min(0).max(100000),
     defenseCancelCount: z.number().int().min(0).max(50).optional(),
+    pastedSnippets: z.array(z.string().max(4000)).max(20).optional(),
   }),
   answers: z
     .array(
@@ -80,6 +81,12 @@ export async function POST(request: Request) {
     const candidateAlias = `Blind-${shortId}`;
 
     const effectiveLang = task.lang || parsed.data.lang || "en";
+    // Scrub PII from pasted snippets too before storing/returning
+    const sanitizedPastedSnippets = (parsed.data.telemetry.pastedSnippets || [])
+      .map((s) => stripPii(s).sanitizedText.trim())
+      .filter((s) => s.length >= 12)
+      .slice(0, 10);
+
     const evaluation = await evaluateSubmissionAndDefense({
       task,
       sanitizedSubmission: piiResult.sanitizedText,
@@ -89,6 +96,7 @@ export async function POST(request: Request) {
       candidateAlias,
       lang: effectiveLang,
     });
+    evaluation.pastedSnippets = sanitizedPastedSnippets;
 
     const verifiedToken = signVerifiedReport(evaluation);
 

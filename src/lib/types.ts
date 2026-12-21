@@ -55,6 +55,7 @@ export interface WorkspaceTelemetry {
   tabSwitchCount: number;
   keystrokeCount: number;
   defenseCancelCount?: number;
+  pastedSnippets?: string[];
 }
 
 export interface DefenseQuestion {
@@ -102,6 +103,7 @@ export interface EvaluationResult {
   overallScore: number; // 0-100
   rubricScores: RubricScoreItem[];
   authorship: AuthorshipBreakdown;
+  pastedSnippets?: string[];
   defenseSummary: string;
   learningFeedback: LearningFeedback;
   piiRedactionCount: number;

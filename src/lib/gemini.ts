@@ -22,10 +22,15 @@ function extractKeyPhrases(text: string): string[] {
   const lines = text
     .split(/\r?\n/)
     .map((line) => line.replace(/^[-*•\d.)\s]+/, "").trim())
-    .filter((line) => line.length >= 18);
+    .filter((line) => {
+      // Skip section headers like "1. Diagnosis:" or "Reel 1:"
+      if (line.length < 28) return false;
+      if (line.endsWith(":")) return false;
+      return true;
+    });
 
   if (lines.length === 0) {
-    return [text.slice(0, 90).trim() || "your proposed plan"];
+    return [text.slice(0, 95).trim() || "your proposed plan"];
   }
   return lines.slice(0, 3).map((l) => (l.length > 95 ? `${l.slice(0, 92)}...` : l));
 }
@@ -37,28 +42,28 @@ function buildFallbackDefenseQuestions(
 ): DefenseQuestion[] {
   const quotes = extractKeyPhrases(sanitizedSubmission);
   const firstQuote = quotes[0] || (lang === "ru" ? "ваше главное решение" : "your main choice");
-  const secondQuote = quotes[1] || (lang === "ru" ? "распределение ресурсов" : "your resource choice");
-  const thirdQuote = quotes[2] || (lang === "ru" ? "ваш первый шаг" : "your first step");
+  const secondQuote = quotes[1] || (lang === "ru" ? "ваш второй шаг" : "your second step");
+  const thirdQuote = quotes[2] || (lang === "ru" ? "ваш план действий" : "your action plan");
 
   if (lang === "ru") {
     return [
       {
         id: "q1",
         targetQuote: firstQuote,
-        question: `Вы написали: «${firstQuote}». Почему вы выбрали именно этот вариант, а не противоположный?`,
-        timeLimitSeconds: 30,
+        question: `Вы предложили: «${firstQuote}». Почему именно такой шаг, а не более простой или привычный вариант?`,
+        timeLimitSeconds: 60,
       },
       {
         id: "q2",
         targetQuote: secondQuote,
-        question: `По пункту «${secondQuote}»: если времени или бюджета вдруг станет на 20% меньше, от чего вы откажетесь в первую очередь и почему?`,
-        timeLimitSeconds: 30,
+        question: `По идее «${secondQuote}»: что здесь может пойти не так в первую неделю, и как вы это сразу заметите?`,
+        timeLimitSeconds: 60,
       },
       {
         id: "q3",
         targetQuote: thirdQuote,
-        question: `Если «${thirdQuote}» пойдёт не по плану в последний момент, какой ваш запасной ход?`,
-        timeLimitSeconds: 30,
+        question: `Если руководитель урежет вам время или ресурсы вдвое, какую часть вашего плана вы точно оставите и почему?`,
+        timeLimitSeconds: 60,
       },
     ];
   }
@@ -67,20 +72,20 @@ function buildFallbackDefenseQuestions(
     {
       id: "q1",
       targetQuote: firstQuote,
-      question: `In your answer you wrote "${firstQuote}". WHY did you choose this approach instead of the opposite option?`,
-      timeLimitSeconds: 30,
+      question: `You proposed "${firstQuote}". Why this move instead of a simpler or more standard approach?`,
+      timeLimitSeconds: 60,
     },
     {
       id: "q2",
       targetQuote: secondQuote,
-      question: `Looking at "${secondQuote}": if your time or budget suddenly dropped by 20%, what would you drop first and why?`,
-      timeLimitSeconds: 30,
+      question: `Looking at "${secondQuote}": what is the biggest risk that could make this flop in week 1, and how would you catch it early?`,
+      timeLimitSeconds: 60,
     },
     {
       id: "q3",
       targetQuote: thirdQuote,
-      question: `For "${thirdQuote}" on "${task.title}": if that first step breaks at the last minute, what is your practical backup move?`,
-      timeLimitSeconds: 30,
+      question: `If your manager cut your time or budget in half on "${task.title}", which part of your plan would you keep no matter what, and why?`,
+      timeLimitSeconds: 60,
     },
   ];
 }
@@ -110,15 +115,18 @@ export async function generateDefenseQuestions(
         ? `ANTI-CHEAT RETRY ALERT (Attempt #${retryAttempt + 1}): This candidate previously exited mid-defense after seeing a question. You MUST probe 3 COMPLETELY DIFFERENT parts/angles of their submission with fresh, unexpected 'What if?' curveballs!`
         : "";
 
-    const prompt = `You are a fair, sharp "Defense Agent" checking HOW a job candidate actually thinks (and verifying they did not copy-paste from ChatGPT).
+    const prompt = `You are a sharp, practical hiring manager having a quick 3-minute follow-up chat with a candidate about their 30-minute task answer.
 
 ${languageInstruction}
 ${retryInstruction}
 
-CORE PHILOSOPHY:
-- Do NOT quiz them on fancy corporate jargon or memorized textbook metrics.
-- Anyone can write "I will delegate to volunteers" — what matters is WHY they chose THAT specific move over the alternative (e.g., keeping volunteers on-site vs. sending them out).
-- Probe the practical common-sense REASONING behind their exact choices.
+STRICT RULES FOR GREAT, NON-VAGUE QUESTIONS:
+1. NEVER quote a section heading or template label (like "1. Diagnosis:" or "Reel 1:"). Pick a SPECIFIC concrete idea, action, channel, or decision the candidate actually wrote.
+2. Ask natural, direct, down-to-earth questions a real manager would ask over coffee:
+   - Question 1: Ask WHY they picked [specific idea from their text] instead of a concrete practical alternative.
+   - Question 2: Challenge ONE concrete weak spot or real-world risk in [another specific idea from their text] ("What if X happens?").
+   - Question 3: Give a concrete real-world twist ("If budget/time is cut in half or [specific obstacle], which part of your plan stays and why?").
+3. Keep each question short (1 sentence, max 22 words), crystal clear, and free of corporate buzzwords.
 
 TASK: ${task.title} (${task.role})
 SCENARIO: ${task.scenario}
@@ -129,11 +137,7 @@ ANONYMIZED CANDIDATE SUBMISSION:
 ${sanitizedSubmission.slice(0, 4000)}
 """
 
-Generate EXACTLY 3 sharp, plain-spoken follow-up questions (each answerable in 20-30 seconds of speaking).
-Rules:
-1. Quote a specific choice from the candidate's EXACT text so a ChatGPT copy-paster cannot bluff.
-2. Ask "WHY did you choose X instead of Y?" or "What if constraint Z tightens at the last minute?".
-3. Keep questions warm, direct, and easy to understand for entry-level / intern applicants.`;
+Generate EXACTLY 3 sharp, concrete follow-up questions.`;
 
     const response = await ai.models.generateContent({
       model: MODEL_NAME,
@@ -176,7 +180,7 @@ Rules:
             id: `q${idx + 1}`,
             targetQuote: q.targetQuote,
             question: q.question,
-            timeLimitSeconds: 30,
+            timeLimitSeconds: 60,
           })),
           usedLiveGemini: true,
         };

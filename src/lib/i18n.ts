@@ -123,8 +123,8 @@ export interface UiStrings {
 
 export const UI_STRINGS: Record<Locale, UiStrings> = {
   en: {
-    brandName: "BlindHire",
-    brandTagline: "Blind Micro-Task Hiring",
+    brandName: "ByMerit",
+    brandTagline: "Micro-Task Hiring by Merit",
     nav: {
       forHiring: "Create Hiring Task",
       practiceTasks: "Practice Tasks",
@@ -140,7 +140,7 @@ export const UI_STRINGS: Record<Locale, UiStrings> = {
     },
     howItWorks: {
       eyebrow: "Quick Guide · 2 Minutes to Start",
-      title: "How BlindHire Works",
+      title: "How ByMerit Works",
       hiringTitle: "For Hiring Managers & Founders",
       hiringSteps: [
         {
@@ -183,7 +183,7 @@ export const UI_STRINGS: Record<Locale, UiStrings> = {
       minSuffix: "min",
     },
     footer: {
-      left: "BlindHire — Meritocratic Micro-Task Hiring. Fictional sandboxes only (zero unpaid spec work).",
+      left: "ByMerit — Hiring by real thinking, not connections. Fictional sandboxes only (zero unpaid spec work).",
       right: "Fair screening for hiring teams & honest learning feedback for every applicant.",
     },
     builder: {
@@ -279,8 +279,8 @@ export const UI_STRINGS: Record<Locale, UiStrings> = {
     },
   },
   ru: {
-    brandName: "BlindHire",
-    brandTagline: "Слепой отбор по мини-задачам",
+    brandName: "ByMerit",
+    brandTagline: "Отбор по делу, а не по резюме",
     nav: {
       forHiring: "Создать тест",
       practiceTasks: "Задачи",
@@ -296,7 +296,7 @@ export const UI_STRINGS: Record<Locale, UiStrings> = {
     },
     howItWorks: {
       eyebrow: "Короткая инструкция · Старт за 2 минуты",
-      title: "Как работает BlindHire",
+      title: "Как работает ByMerit",
       hiringTitle: "Для руководителей и рекрутеров",
       hiringSteps: [
         {
@@ -339,7 +339,7 @@ export const UI_STRINGS: Record<Locale, UiStrings> = {
       minSuffix: "мин",
     },
     footer: {
-      left: "BlindHire — честный отбор по реальным мини-задачам. Только учебные сценарии (ноль бесплатной работы).",
+      left: "ByMerit — отбор по реальному ходу мыслей, а не по связям. Только учебные сценарии (ноль бесплатной работы).",
       right: "Экономия времени для команд и честная обратная связь для каждого кандидата.",
     },
     builder: {

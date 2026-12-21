@@ -218,7 +218,7 @@ function ApplyRoleContent() {
           href="/"
           className="inline-flex items-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white"
         >
-          Go to BlindProof Home
+          Go to ByMerit Home
         </Link>
       </div>
     );

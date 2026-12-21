@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "BlindHire — Blind Micro-Task Hiring",
+  title: "ByMerit — Micro-Task Hiring by Merit",
   description:
     "See how candidates actually think before spending hours interviewing. 30-minute realistic tasks, live 90-second reasoning check, and honest mentor feedback for every applicant.",
 };

@@ -270,11 +270,13 @@ function buildFallbackEvaluation(
   const maxRubric = rubricScores.reduce((sum, r) => sum + r.maxScore, 0);
   const rubricPercent = Math.round((totalRubric / Math.max(maxRubric, 1)) * 100);
 
-  // Penalize overall rank if High AI-Copy Risk
+  // Cap overall score when heavy copy-paste / AI-copy risk is detected
   const overallScore =
     authorship.verdict === "High AI-Copy Risk"
       ? Math.min(rubricPercent, 42)
-      : Math.round(rubricPercent * 0.75 + authorship.score * 0.25);
+      : authorship.verdict === "Needs Manual Review"
+        ? Math.min(Math.round(rubricPercent * 0.75 + authorship.score * 0.25), 68)
+        : Math.round(rubricPercent * 0.75 + authorship.score * 0.25);
 
   const learningFeedback: LearningFeedback = {
     strengths: [
@@ -468,7 +470,9 @@ ${qaText}
       const overallScore =
         authorship.verdict === "High AI-Copy Risk"
           ? Math.min(rubricPercent, 40)
-          : Math.round(rubricPercent * 0.75 + authorship.score * 0.25);
+          : authorship.verdict === "Needs Manual Review"
+            ? Math.min(Math.round(rubricPercent * 0.75 + authorship.score * 0.25), 68)
+            : Math.round(rubricPercent * 0.75 + authorship.score * 0.25);
 
       return {
         candidateAlias,

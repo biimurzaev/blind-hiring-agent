@@ -103,4 +103,29 @@ describe("computeAuthorshipBreakdown", () => {
     expect(penalizedResult.score).toBeLessThan(cleanResult.score - 10);
     expect(penalizedResult.signals.some((s) => s.includes("2 restarts logged"))).toBe(true);
   });
+
+  it("caps authorship and flags High AI-Copy Risk when 80%+ is pasted even with a strong defense", () => {
+    const pastedTelemetry: WorkspaceTelemetry = {
+      elapsedSeconds: 180,
+      pasteCount: 1,
+      pastedChars: 900,
+      totalChars: 950,
+      tabSwitchCount: 1,
+      keystrokeCount: 40,
+    };
+    const strongAnswers: DefenseAnswer[] = [
+      {
+        questionId: "q1",
+        question: "Why this hook?",
+        transcript: "Because real drivers relate to night glare more than spec numbers.",
+        inputMode: "timed-typing",
+        responseSeconds: 20,
+        timeLimitSeconds: 60,
+      },
+    ];
+
+    const result = computeAuthorshipBreakdown(pastedTelemetry, strongAnswers, 95);
+    expect(result.score).toBeLessThanOrEqual(48);
+    expect(result.verdict).toBe("High AI-Copy Risk");
+  });
 });

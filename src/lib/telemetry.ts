@@ -66,12 +66,20 @@ export function computeAuthorshipBreakdown(
   behavioralScore = Math.max(0, Math.min(100, behavioralScore));
 
   // Weighted formula: 65% live voice/timed defense consistency + 35% workspace behavioral integrity
-  const finalScore = Math.round(clampedDefense * 0.65 + behavioralScore * 0.35);
+  let finalScore = Math.round(clampedDefense * 0.65 + behavioralScore * 0.35);
+
+  // Hard anti-cheat ceilings: heavy copy-paste can NEVER earn "Verified Human Author"
+  // even if the candidate talks smoothly during the live defense.
+  if (pasteRatio >= 0.8) {
+    finalScore = Math.min(finalScore, 48);
+  } else if (pasteRatio >= 0.55) {
+    finalScore = Math.min(finalScore, 68);
+  }
 
   let verdict: AuthorshipBreakdown["verdict"] = "Verified Human Author";
-  if (finalScore < 55) {
+  if (finalScore < 55 || pasteRatio >= 0.8) {
     verdict = "High AI-Copy Risk";
-  } else if (finalScore < 75) {
+  } else if (finalScore < 75 || pasteRatio >= 0.55) {
     verdict = "Needs Manual Review";
   }
 

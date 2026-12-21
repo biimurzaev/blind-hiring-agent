@@ -188,7 +188,7 @@ function WorkspaceContent() {
               Try Again
             </button>
           </div>
-          <ResultsCard result={evaluation} />
+          <ResultsCard result={evaluation} viewerRole="applicant" />
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

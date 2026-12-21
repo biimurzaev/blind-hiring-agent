@@ -249,7 +249,7 @@ function ApplyRoleContent() {
               <strong>{role.companyLabel}:</strong> {w.submittedBanner}
             </span>
           </div>
-          <ResultsCard result={evaluation} />
+          <ResultsCard result={evaluation} viewerRole="applicant" hideShareActions />
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
